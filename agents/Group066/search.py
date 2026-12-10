@@ -38,29 +38,37 @@ class Search:
 
         if 2 <= x <= board.size - 3 and 2 <= y <= board.size - 3:
             return True
+
+        if (x == 1 and y == board.size - 2) or (x == board.size - 2 and y == 1):
+            return True
+
         return False
 
     def select_child(self, node):
-            best_score = -1.0
-            best_child = node.children[0]
-            log_parent = math.log(node.visits)
-    
-            for child in node.children:
-                win_rate = child.wins / child.visits
-                explore = self.c * math.sqrt(log_parent / child.visits)
-                score = win_rate + explore
-                if score > best_score:
-                    best_score = score
-                    best_child = child
-    
-            return best_child
+        best_score = -1.0
+        best_child = node.children[0]
+        log_parent = math.log(node.visits)
+
+        for child in node.children:
+            win_rate = child.wins / child.visits
+            explore = self.c * math.sqrt(log_parent / child.visits)
+            score = win_rate + explore
+            if score > best_score:
+                best_score = score
+                best_child = child
+
+        return best_child
 
     def choose_move(self, board, colour, clock):
         moves = board.legal_moves()
         if len(moves) == 0:
             raise RuntimeError("No legal moves")
+        
         if len(moves) == 1:
             return moves[0]
+
+        if board.empty_count == board.n and board.size >= 7:
+            return board.xy_to_cell(4, 6)
 
         for m in moves:
             temp = board.copy()
@@ -69,10 +77,17 @@ class Search:
                 return m
 
         opp = opponent(colour)
+        for m in moves:
+            temp = board.copy()
+            temp.play(m, opp)
+            if temp.winner() == opp:
+                return m
+        
         root_moves = moves[:]
         random.shuffle(root_moves)
         root = Node(move = None, parent = None, player = opp, remaining_moves = root_moves)
 
+        iteration = 0
         while not clock.should_stop():
             node = root
             sim_board = board.copy()
@@ -107,6 +122,20 @@ class Search:
                 if node.player == winner:
                     node.wins += 1.0
                 node = node.parent
+
+            iteration += 1
+            if iteration % 250 == 0 and root.visits >= 800 and len(root.children) >= 2:
+                top1 = 0
+                top2 = 0
+                for child in root.children:
+                    if child.visits > top1:
+                        top2 = top1
+                        top1 = child.visits
+                    elif child.visits > top2:
+                        top2 = child.visits
+
+                if top1 >= 0.7 * root.visits and top1 >= 3 * top2:
+                    break
 
         if len(root.children) == 0:
             return random.choice(moves)
