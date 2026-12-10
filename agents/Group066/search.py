@@ -1,55 +1,119 @@
-"""MCTS search entry (B: Wenyuan Chen).
+import math
+import random
 
-The agent calls `choose_move` every turn and `should_swap` on turn 2.
-Replace `choose_move` with UCT/MCTS. Use `self.rollout.simulate` at
-leaves and `clock.should_stop()` as the iteration limit.
+from agents.Group066.hex_board import EMPTY, opponent
 
-Until MCTS is plugged in, this file returns a random legal cell so
-the agent still plays legal games.
-"""
-
-from random import choice
-
-from src.Move import Move
-
-from agents.Group066.hex_board import HexBoard
-from agents.Group066.rollout import Rollout
-from agents.Group066.time_manager import TimeManager
-
+class Node:
+    def __init__(self, move = None, parent = None, player = None, remaining_moves=None):
+        self.move = move
+        self.parent = parent
+        self.player = player
+        self.children = []
+        if remaining_moves is None:
+            self.remaining_moves = []
+        else:
+            self.remaining_moves = remaining_moves
+        self.wins = 0.0
+        self.visits = 0
 
 class Search:
-    def __init__(self, rollout: Rollout):
+    def __init__(self, rollout, c = 1):
         self.rollout = rollout
+        self.c = c
 
-    def should_swap(
-        self,
-        board: HexBoard,
-        opp_move: Move | None,
-        clock: TimeManager,
-    ) -> bool:
-        """Pie rule, turn 2 only. Return True to play Move(-1, -1).
+    def should_swap(self, board, opp_move, clock):
+        x = -1
+        y = -1
+        if opp_move is not None and 0 <= opp_move.x < board.size and 0 <= opp_move.y < board.size:
+            x = opp_move.x
+            y = opp_move.y
+        else:
+            for i in range(board.n):
+                if board.cells[i] != EMPTY:
+                    x, y = board.cell_to_xy(i)
+                    break
 
-        Placeholder: never swap. Later this can use an opening table
-        or a short MCTS evaluation of the first stone.
-        """
+        if x == -1 or y == -1:
+            return False
+
+        if 2 <= x <= board.size - 3 and 2 <= y <= board.size - 3:
+            return True
         return False
 
-    def choose_move(
-        self,
-        board: HexBoard,
-        colour: int,
-        clock: TimeManager,
-    ) -> int:
-        """Return a legal cell index for `colour`.
+    def select_child(self, node):
+            best_score = -1.0
+            best_child = node.children[0]
+            log_parent = math.log(node.visits)
+    
+            for child in node.children:
+                win_rate = child.wins / child.visits
+                explore = self.c * math.sqrt(log_parent / child.visits)
+                score = win_rate + explore
+                if score > best_score:
+                    best_score = score
+                    best_child = child
+    
+            return best_child
 
-        Placeholder: uniform random empty cell.
-        B: run MCTS here until `clock.should_stop()`, then return the
-        child with the most visits (or best win rate).
-        """
+    def choose_move(self, board, colour, clock):
         moves = board.legal_moves()
-        if not moves:
-            raise RuntimeError("choose_move called with no legal moves")
-        # Touch the clock so the interface is exercised before MCTS exists.
-        if clock.should_stop():
+        if len(moves) == 0:
+            raise RuntimeError("No legal moves")
+        if len(moves) == 1:
             return moves[0]
-        return choice(moves)
+
+        for m in moves:
+            temp = board.copy()
+            temp.play(m, colour)
+            if temp.winner() == colour:
+                return m
+
+        opp = opponent(colour)
+        root_moves = moves[:]
+        random.shuffle(root_moves)
+        root = Node(move = None, parent = None, player = opp, remaining_moves = root_moves)
+
+        while not clock.should_stop():
+            node = root
+            sim_board = board.copy()
+            current_player = colour
+
+            while len(node.remaining_moves) == 0 and len(node.children) > 0:
+                node = self.select_child(node)
+                sim_board.play(node.move, node.player)
+                current_player = opponent(node.player)
+
+            if sim_board.winner() is None and len(node.remaining_moves) > 0:
+                m = node.remaining_moves.pop()
+                sim_board.play(m, current_player)
+                next_moves = sim_board.legal_moves()
+                random.shuffle(next_moves)
+                child = Node(
+                    move=m,
+                    parent=node,
+                    player=current_player,
+                    remaining_moves=next_moves,
+                )
+                node.children.append(child)
+                node = child
+                current_player = opponent(current_player)
+
+            winner = sim_board.winner()
+            if winner is None:
+                winner = self.rollout.simulate(sim_board, current_player)
+
+            while node is not None:
+                node.visits += 1
+                if node.player == winner:
+                    node.wins += 1.0
+                node = node.parent
+
+        if len(root.children) == 0:
+            return random.choice(moves)
+
+        best_child = root.children[0]
+        for child in root.children:
+            if child.visits > best_child.visits:
+                best_child = child
+
+        return best_child.move
