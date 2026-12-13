@@ -72,16 +72,46 @@ def save_bridge(board, last, colour, edges=True):
 
 
 class Rollout:
-    def simulate(self, board: HexBoard, to_play: int) -> int:
-        colour = to_play
+    def __init__(self, edges=True):
+        self.edges = edges
+        bridge_table(11, RED, edges)
+        bridge_table(11, BLUE, edges)
+
+    def simulate(self, board: HexBoard, to_play: int, last=None) -> int:
         winner = board.winner()
-        while winner is None and board.empty_count:
-            board.play(choice(board.empties), colour)
+        if winner is not None:
+            return winner
+        cells = board.cells
+        empties = board.empties
+        tables = [None, bridge_table(board.size, RED, self.edges), bridge_table(board.size, BLUE, self.edges)]
+        colour = to_play
+        if last is None or last < 0 or last >= board.n or cells[last] != opponent(colour):
+            last = -1
+        while board.empty_count > 0:
+            move = -1
+            if last >= 0:
+                moves = []
+                for a, m, b in tables[colour][last]:
+                    if cells[m] != EMPTY:
+                        continue
+                    if a != EDGE and cells[a] != colour:
+                        continue
+                    if b != EDGE and cells[b] != colour:
+                        continue
+                    moves.append(m)
+                if len(moves) == 1:
+                    move = moves[0]
+                elif len(moves) > 1:
+                    move = choice(moves)
+            if move < 0:
+                move = choice(empties)
+            board.play(move, colour)
             winner = board.winner()
+            if winner is not None:
+                return winner
+            last = move
             colour = opponent(colour)
-        if winner is None:
-            return EMPTY
-        return winner
+        return EMPTY
 
 
 def make_board(size, stones):
@@ -145,12 +175,40 @@ def slow_bridge_moves(board, last, colour):
     return found
 
 
+class LogBoard(HexBoard):
+    def __init__(self, size):
+        HexBoard.__init__(self, size)
+        self.log = []
+
+    def play(self, cell, colour):
+        self.log.append(cell)
+        HexBoard.play(self, cell, colour)
+
+
+class Clock:
+    def __init__(self, limit):
+        self.limit = limit
+        self.count = 0
+
+    def should_stop(self):
+        self.count += 1
+        return self.count > self.limit
+
+
+def start_colour(t):
+    if t % 2 == 0:
+        return RED
+    return BLUE
+
+
 def check(name, got, expected):
     assert got == expected, name
     print("  ok  " + name + ": " + str(got))
 
 
 if __name__ == "__main__":
+    from agents.Group066.search import Search
+
     seed(66)
     print("Savebridge cases (11x11, (x, y) = (row, column)):")
 
@@ -221,5 +279,59 @@ if __name__ == "__main__":
                     assert board.cells[m] == EMPTY
                 count += 1
     print("  ok  " + str(count) + " random positions match the brute-force check")
+
+    print("Rollout cases:")
+
+    b = make_board(11, [(4, 4, RED), (5, 5, RED), (4, 5, BLUE)])
+    saved = 0
+    for k in range(50):
+        sim = b.copy()
+        Rollout().simulate(sim, RED, b.xy_to_cell(4, 5))
+        if sim.cells[b.xy_to_cell(5, 4)] == RED:
+            saved += 1
+    check("Red saves (5,4) in 50 of 50 rollouts", saved, 50)
+
+    count = 0
+    saves = 0
+    while count < 300:
+        size = choice([3, 5, 7, 11])
+        board = LogBoard(size)
+        colour = RED
+        for t in range(randint(1, size * size // 2)):
+            board.play(choice(board.empties), colour)
+            colour = opponent(colour)
+        if board.winner() is not None:
+            continue
+        start = make_board(size, [])
+        for t in range(len(board.log)):
+            start.play(board.log[t], start_colour(t))
+        last = board.log[-1]
+        n0 = len(board.log)
+        winner = Rollout().simulate(board, colour, last)
+        assert winner == board.winner()
+        assert winner == RED or winner == BLUE
+        prev = last
+        for cell in board.log[n0:]:
+            assert start.winner() is None
+            assert start.cells[cell] == EMPTY
+            expect = bridge_moves(start, prev, colour)
+            if len(expect) > 0:
+                assert cell in expect
+                saves += 1
+            start.play(cell, colour)
+            prev = cell
+            colour = opponent(colour)
+        assert start.cells == board.cells
+        assert start.winner() == winner
+        count += 1
+    print("  ok  " + str(count) + " rollouts are legal, alternate colours, stop at the win and follow Savebridge (" + str(saves) + " saves)")
+
+    board = make_board(11, [(5, 5, RED), (4, 6, BLUE)])
+    before = board.cells[:]
+    search = Search(Rollout())
+    move = search.choose_move(board, RED, Clock(500))
+    check("B's Search runs 500 iterations with this rollout", search.last_root.visits >= 500, True)
+    check("Search returns a legal move", board.cells[move] == EMPTY, True)
+    check("Search leaves the real board unchanged", board.cells == before, True)
 
     print("rollout savebridge self-check ok")
