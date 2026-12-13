@@ -83,6 +83,7 @@ class Rollout:
             return winner
         cells = board.cells
         empties = board.empties
+        find = board._find
         tables = [None, bridge_table(board.size, RED, self.edges), bridge_table(board.size, BLUE, self.edges)]
         colour = to_play
         if last is None or last < 0 or last >= board.n or cells[last] != opponent(colour):
@@ -106,9 +107,11 @@ class Rollout:
             if move < 0:
                 move = choice(empties)
             board.play(move, colour)
-            winner = board.winner()
-            if winner is not None:
-                return winner
+            if colour == RED:
+                if find(board.TOP) == find(board.BOTTOM):
+                    return RED
+            elif find(board.LEFT) == find(board.RIGHT):
+                return BLUE
             last = move
             colour = opponent(colour)
         return EMPTY
