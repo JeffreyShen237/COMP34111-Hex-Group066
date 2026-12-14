@@ -1,20 +1,7 @@
-"""Fast Hex board for search (A: Xinhao Shen).
-
-The engine Board is a grid of Tile objects and is too slow to copy and
-score inside MCTS. This class is the representation B and C should use.
-
-Cells are stored as a flat list of length size*size:
-    index = x * size + y
-    EMPTY = 0, RED = 1, BLUE = 2
-
-Red connects top (x = 0) to bottom (x = size-1).
-Blue connects left (y = 0) to right (y = size-1).
-
-Win detection is incremental union-find with four virtual edge nodes.
-
-`empties` is the live list of empty cell indices (do not mutate it;
-call play() instead). Random rollout should pick with choice(board.empties).
-"""
+# Board used by search. src.Board is too slow to copy in MCTS.
+# cells[x * size + y], 0 empty / 1 red / 2 blue
+# red = top-bottom, blue = left-right
+# union-find for wins; pick random empties with choice(board.empties)
 
 from src.Board import Board
 from src.Colour import Colour
@@ -23,7 +10,7 @@ EMPTY = 0
 RED = 1
 BLUE = 2
 
-# Neighbour offsets, same as src.Tile (clockwise from top-left).
+# same neighbour offsets as Tile.py
 _I = (-1, -1, 0, 1, 1, 0)
 _J = (0, 1, 1, 0, -1, -1)
 
@@ -66,7 +53,6 @@ def _neighbours_for(size: int) -> tuple[tuple[int, ...], ...]:
 
 
 class HexBoard:
-    """Copyable Hex position with incremental win checks."""
 
     __slots__ = (
         "size",
@@ -136,7 +122,6 @@ class HexBoard:
         return x * self.size + y
 
     def legal_moves(self) -> list[int]:
-        """Copy of empty cell indices. For a random pick, use `empties`."""
         return self.empties[:]
 
     def play(self, cell: int, colour: int) -> None:
@@ -196,13 +181,13 @@ class HexBoard:
 
 
 if __name__ == "__main__":
-    # Red vertical win on 3x3: column 0.
+    # sanity check: red column on 3x3
     red = HexBoard(3)
     for x in range(3):
         red.play(red.xy_to_cell(x, 0), RED)
     assert red.winner() == RED
 
-    # Blue horizontal win on 3x3: row 1.
+    # blue row on 3x3
     blue = HexBoard(3)
     for y in range(3):
         blue.play(blue.xy_to_cell(1, y), BLUE)

@@ -1,14 +1,4 @@
-"""Engine-facing Hex agent for Group066 (A: Xinhao Shen).
-
-This class is the only file the game engine imports. It:
-  1. stores the current colour (updated by the engine after a swap)
-  2. converts the engine Board into HexBoard
-  3. starts/stops the move clock
-  4. asks Search for a cell (or a swap on turn 2)
-  5. returns a legal Move
-
-B and C should not change this file unless the shared interface changes.
-"""
+# Engine calls this class. Search/rollout live in the other files.
 
 from random import choice
 
@@ -30,13 +20,7 @@ class Group066Agent(AgentBase):
         self.search = Search(Rollout())
 
     def make_move(self, turn: int, board: Board, opp_move: Move | None) -> Move:
-        """Called by the engine on every turn we must play.
-
-        After an opponent swap, `opp_move` is Move(-1, -1) and
-        `self.colour` has already been changed to the new colour.
-        Always read `self.colour` here; do not cache the constructor
-        argument.
-        """
+        # colour might have changed if the opponent swapped
         state = HexBoard.from_engine(board)
         self.clock.begin_move(state.empty_count)
         try:
@@ -50,7 +34,7 @@ class Group066Agent(AgentBase):
             self.clock.end_move()
 
     def _safe_move(self, state: HexBoard, cell: int) -> Move:
-        """Reject an out-of-range or occupied cell from search."""
+        # just in case search returns something illegal
         if 0 <= cell < state.n and state.cells[cell] == EMPTY:
             x, y = state.cell_to_xy(cell)
             return Move(x, y)
