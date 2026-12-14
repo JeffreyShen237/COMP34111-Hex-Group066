@@ -72,6 +72,16 @@ class Search:
 
     def choose_move(self, board, colour, clock):
         moves = board.legal_moves()
+
+        if len(moves) == 121:
+            self.clear_cache()
+            openings = (
+                board.xy_to_cell(1, 8),
+                board.xy_to_cell(2, 9),
+                board.xy_to_cell(8, 1),
+                board.xy_to_cell(9, 2),
+            )
+            return random.choice(openings)
         
         if len(moves) == 1:
             self.clear_cache()
