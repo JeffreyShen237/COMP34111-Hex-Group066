@@ -1,4 +1,3 @@
-"""Paired matches using the official process-isolated game engine."""
 import argparse
 import csv
 import json

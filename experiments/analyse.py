@@ -1,4 +1,3 @@
-"""Summarise win rate, starting-side performance and weighted move time."""
 import argparse
 import csv
 from collections import Counter

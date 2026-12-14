@@ -1,4 +1,3 @@
-"""Experimental variants; not part of the submitted tournament agent."""
 import math
 import os
 from random import choice
