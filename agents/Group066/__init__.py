@@ -1,2 +1,1 @@
-# Group066 Hex agent package.
-# Engine entry: Group066Agent (see cmd.txt).
+# cmd.txt points at Group066Agent
