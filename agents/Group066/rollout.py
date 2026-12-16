@@ -1,16 +1,21 @@
+# Rollout with Savebridge
+
 from random import choice, randint, seed
 
 from agents.Group066.hex_board import BLUE, EMPTY, RED, HexBoard, opponent
 
+# neighbour offsets in clockwise order
 DX = [-1, -1, 0, 1, 1, 0]
 DY = [0, 1, 1, 0, -1, -1]
 
+# markers for our side and the opponent side
 EDGE = -1
 OUT = -2
 
+# cached bridge tables
 TABLES = {}
 
-
+# bridge patterns around each cell
 def bridge_table(size, colour, edges=True):
     key = (size, colour, edges)
     if key in TABLES:
@@ -45,7 +50,7 @@ def bridge_table(size, colour, edges=True):
     TABLES[key] = table
     return table
 
-
+# cells that save an attacked bridge
 def bridge_moves(board, last, colour, edges=True):
     if last is None or last < 0 or last >= board.n:
         return []
@@ -63,7 +68,7 @@ def bridge_moves(board, last, colour, edges=True):
         moves.append(m)
     return moves
 
-
+# pick one of them at random
 def save_bridge(board, last, colour, edges=True):
     moves = bridge_moves(board, last, colour, edges)
     if len(moves) == 0:
@@ -74,9 +79,11 @@ def save_bridge(board, last, colour, edges=True):
 class Rollout:
     def __init__(self, edges=True):
         self.edges = edges
+        # build tables at startup
         bridge_table(11, RED, edges)
         bridge_table(11, BLUE, edges)
 
+    # save a bridge if attacked or play randomly
     def simulate(self, board: HexBoard, to_play: int, last=None) -> int:
         winner = board.winner()
         if winner is not None:
@@ -107,6 +114,7 @@ class Rollout:
             if move < 0:
                 move = choice(empties)
             board.play(move, colour)
+            # only the mover can have connected
             if colour == RED:
                 if find(board.TOP) == find(board.BOTTOM):
                     return RED
@@ -116,7 +124,7 @@ class Rollout:
             colour = opponent(colour)
         return EMPTY
 
-
+# helpers for testing
 def make_board(size, stones):
     board = HexBoard(size)
     for x, y, colour in stones:
@@ -131,7 +139,7 @@ def to_xy(board, cells):
     result.sort()
     return result
 
-
+# slow brute force version for testing
 def slow_bridge_moves(board, last, colour):
     size = board.size
     cells = board.cells
@@ -177,7 +185,7 @@ def slow_bridge_moves(board, last, colour):
     found.sort()
     return found
 
-
+# board that logs moves
 class LogBoard(HexBoard):
     def __init__(self, size):
         HexBoard.__init__(self, size)
